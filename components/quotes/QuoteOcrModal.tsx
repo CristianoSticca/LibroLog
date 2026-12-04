@@ -102,6 +102,7 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
     setError('');
     setLines([]);
     setPicked(new Set());
+    setText('');
     setPhase('reading');
     setStatus('Preparo la foto');
     setProgress(0);
@@ -110,11 +111,6 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
       const res = await recognizePage(canvas, (st, pr) => { setStatus(st); setProgress(pr); }, useRect && !!rect);
       setLines(res.lines);
       setConfidence(res.confidence);
-      // Con un riquadro di solito si vuole tutto: preselezioniamo le righe
-      if (useRect && rect) {
-        setPicked(new Set(res.lines.map((_, i) => i)));
-        setText(joinLines(res.lines));
-      }
       if (res.lines.length === 0) setError('Non ho trovato testo leggibile. Prova a riquadrare solo il passaggio, con la foto più nitida e dritta.');
     } catch {
       setError('Non sono riuscito a leggere la pagina. Al primo uso serve la connessione per scaricare il modello di lingua: riprova, oppure scrivi la citazione a mano.');
@@ -228,7 +224,7 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
                 </button>
               )}
               <p className="text-xs text-[#74777d] mb-2">
-                Tocca le righe da tenere o togliere, nell&apos;ordine della pagina.
+                Tocca le righe che vuoi tenere, nell&apos;ordine della pagina.
                 {confidence !== null && confidence < 60 && ' Il testo è poco nitido: controlla bene prima di salvare.'}
               </p>
               <div className="space-y-1 max-h-[38vh] overflow-y-auto pr-1">
