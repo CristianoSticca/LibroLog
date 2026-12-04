@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://librolog.cristianosticca.com'),
+  metadataBase: new URL('https://klibra.app'),
   title: 'Klibra · Il diario di lettura che tiene il passo con te',
   description:
     'Registra dove sei arrivato, scopri quando finirai, conserva le frasi che ti hanno colpito e guarda il tuo anno di lettura prendere forma. Un diario di lettura personale, senza feed e senza pubblicità.',
