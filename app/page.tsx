@@ -4,10 +4,13 @@ import Link from 'next/link';
 import { useBooks } from '@/context/BooksContext';
 import { useRouter } from 'next/navigation';
 import StreakBadge from '@/components/StreakBadge';
+import { useReadingSessions } from '@/context/ReadingSessionsContext';
+import { forecastBook, formatDayKey } from '@/lib/forecast';
 
 export default function Dashboard() {
   const { books, booksByStatus, loading, user } = useBooks();
   const router = useRouter();
+  const { sessions } = useReadingSessions();
 
   if (loading) {
     return (
@@ -84,6 +87,7 @@ export default function Dashboard() {
             <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar pb-2 -mx-6 px-6 scroll-px-6">
               {reading.map(currentBook => {
                 const progress = progressOf(currentBook);
+                const forecast = forecastBook(currentBook, sessions);
                 return (
             <div
               key={currentBook.id}
@@ -110,6 +114,12 @@ export default function Dashboard() {
                     <div className="h-1 w-full bg-[#d0e9d4] dark:bg-[#2c4132] rounded-full overflow-hidden">
                       <div className="h-full bg-[#162b1d] dark:bg-[#b4cdb8] rounded-full transition-all" style={{ width: `${progress}%` }} />
                     </div>
+                    {forecast && (
+                      <p className="text-xs text-[#4e6073] flex items-center gap-1">
+                        <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>event_available</span>
+                        Fine prevista: {formatDayKey(forecast.finishDate, { day: 'numeric', month: 'short' })}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <Link

@@ -5,6 +5,8 @@ import { BooksProvider } from "@/context/BooksContext";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ReadingSessionsProvider } from "@/context/ReadingSessionsContext";
 import { BookPhotosProvider } from "@/context/BookPhotosContext";
+import { ShelvesProvider } from "@/context/ShelvesContext";
+import { QuotesProvider } from "@/context/QuotesContext";
 import BottomNav from "@/components/BottomNav";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -45,8 +47,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <BooksProvider>
             <ReadingSessionsProvider>
               <BookPhotosProvider>
-                {children}
-                <BottomNavWrapper />
+                <ShelvesProvider>
+                  <QuotesProvider>
+                    {children}
+                    <BottomNavWrapper />
+                  </QuotesProvider>
+                </ShelvesProvider>
               </BookPhotosProvider>
             </ReadingSessionsProvider>
           </BooksProvider>
