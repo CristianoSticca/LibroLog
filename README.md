@@ -2,7 +2,7 @@
 
 *Ogni libro lascia un segno.* Klibra (prima LibroLog) è il tuo diario di lettura personale. Cerca libri, tieni traccia dei progressi, registra le sessioni e visualizza le tue statistiche.
 
-**Live:** [librolog.cristianosticca.com](https://librolog.cristianosticca.com)
+**Live:** [klibra.app](https://klibra.app)
 
 ---
 

@@ -23,6 +23,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://klibra.app"),
   title: "Klibra",
   description: "Klibra · Il tuo diario di lettura personale",
 };
