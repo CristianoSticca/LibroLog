@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuotes } from '@/context/QuotesContext';
-import { joinLines, recognizePage } from '@/lib/ocr';
+import { CropRect, joinLines, prepareImage, recognizePage } from '@/lib/ocr';
 
 export interface OcrSource {
   /** File appena scattato/scelto, oppure URL di un appunto fotografico già salvato. */
@@ -19,12 +19,14 @@ interface Props {
 }
 
 /**
- * Estrai una citazione: OCR della pagina, scegli le righe, correggi il testo e salva.
+ * Estrai una citazione: riquadra il passaggio sulla foto, OCR, scegli le righe,
+ * correggi il testo e salva.
  * Con `source = null` si apre direttamente in modalità "scrivi a mano".
  */
 export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
   const { addQuote } = useQuotes();
-  const [status, setStatus] = useState(source ? 'Avvio' : '');
+  const [phase, setPhase] = useState<'loading' | 'crop' | 'reading' | 'edit'>(source ? 'loading' : 'edit');
+  const [status, setStatus] = useState(source ? 'Apro la foto' : '');
   const [progress, setProgress] = useState(0);
   const [lines, setLines] = useState<string[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -34,12 +36,16 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
   const [confidence, setConfidence] = useState<number | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [rect, setRect] = useState<CropRect | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = ''; };
   }, []);
 
+  // Carica la foto e passa al riquadro
   useEffect(() => {
     if (!source) return;
     let cancelled = false;
@@ -50,23 +56,72 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
           if (!r.ok) throw new Error('download');
           return r.blob();
         });
-        objectUrl = URL.createObjectURL(blob);
-        if (!cancelled) setPreview(objectUrl);
-        const res = await recognizePage(blob, (s, p) => { if (!cancelled) { setStatus(s); setProgress(p); } });
         if (cancelled) return;
-        setLines(res.lines);
-        setConfidence(res.confidence);
-        setStatus('');
-        if (res.lines.length === 0) setError('Non ho trovato testo leggibile. Prova con una foto più nitida e dritta, oppure scrivi la citazione a mano.');
+        objectUrl = URL.createObjectURL(blob);
+        setPreview(objectUrl);
+        setPhase('crop');
       } catch {
         if (!cancelled) {
-          setStatus('');
-          setError('Non sono riuscito a leggere la pagina. Al primo uso serve la connessione per scaricare il modello di lingua: riprova, oppure scrivi la citazione a mano.');
+          setError('Non riesco ad aprire la foto. Riprova, oppure scrivi la citazione a mano.');
+          setPhase('edit');
         }
       }
     })();
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [source]);
+
+  function pointerPos(e: React.PointerEvent) {
+    const box = imgRef.current!.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - box.top) / box.height)),
+    };
+  }
+
+  function onPointerDown(e: React.PointerEvent) {
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    const p = pointerPos(e);
+    dragStart.current = p;
+    setRect({ x: p.x, y: p.y, w: 0, h: 0 });
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    if (!dragStart.current) return;
+    const a = dragStart.current, b = pointerPos(e);
+    setRect({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) });
+  }
+
+  function onPointerUp() {
+    dragStart.current = null;
+    setRect(r => (r && r.w > 0.03 && r.h > 0.02 ? r : null));
+  }
+
+  async function read(useRect: boolean) {
+    const img = imgRef.current;
+    if (!img) return;
+    setError('');
+    setLines([]);
+    setPicked(new Set());
+    setPhase('reading');
+    setStatus('Preparo la foto');
+    setProgress(0);
+    try {
+      const canvas = prepareImage(img, useRect && rect ? rect : undefined);
+      const res = await recognizePage(canvas, (st, pr) => { setStatus(st); setProgress(pr); }, useRect && !!rect);
+      setLines(res.lines);
+      setConfidence(res.confidence);
+      // Con un riquadro di solito si vuole tutto: preselezioniamo le righe
+      if (useRect && rect) {
+        setPicked(new Set(res.lines.map((_, i) => i)));
+        setText(joinLines(res.lines));
+      }
+      if (res.lines.length === 0) setError('Non ho trovato testo leggibile. Prova a riquadrare solo il passaggio, con la foto più nitida e dritta.');
+    } catch {
+      setError('Non sono riuscito a leggere la pagina. Al primo uso serve la connessione per scaricare il modello di lingua: riprova, oppure scrivi la citazione a mano.');
+    }
+    setStatus('');
+    setPhase('edit');
+  }
 
   function toggleLine(i: number) {
     const next = new Set(picked);
@@ -89,7 +144,7 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
     else setError('Salvataggio non riuscito. Riprova tra poco.');
   }
 
-  const working = !!status;
+  const working = phase === 'loading' || phase === 'reading';
 
   return (
     <div className="fixed inset-0 z-[110] bg-black/60 flex items-end md:items-center justify-center" onClick={onClose}>
@@ -105,6 +160,40 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
         </div>
 
         <div className="px-6 overflow-y-auto flex-1 min-h-0">
+          {phase === 'crop' && preview && (
+            <div className="mb-4">
+              <p className="text-xs text-[#74777d] mb-2">
+                Trascina un riquadro sul passaggio che ti interessa: leggo solo quello, ed è molto più preciso.
+              </p>
+              <div className="flex justify-center bg-black/5 dark:bg-white/5 rounded-xl overflow-hidden">
+                <div
+                  className="relative touch-none select-none"
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerUp}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img ref={imgRef} src={preview} alt="Pagina fotografata" draggable={false} className="block max-h-[52vh] w-auto max-w-full" />
+                  {rect && (
+                    <div
+                      className="absolute border-2 border-[#facc15] bg-[#facc15]/20 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)] pointer-events-none"
+                      style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => read(false)} className="flex-1 py-2.5 rounded-full border border-[#b4cdb8] text-[#162b1d] dark:text-[#b4cdb8] text-sm font-semibold">
+                  Tutta la pagina
+                </button>
+                <button onClick={() => read(true)} disabled={!rect} className="flex-1 py-2.5 rounded-full bg-[#162b1d] text-white dark:bg-[#b4cdb8] dark:text-[#121210] text-sm font-semibold disabled:opacity-40">
+                  Leggi il riquadro
+                </button>
+              </div>
+            </div>
+          )}
+
           {working && (
             <div className="flex items-center gap-4 py-6">
               {preview && (
@@ -121,12 +210,25 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
             </div>
           )}
 
-          {error && <p className="text-sm text-[#93000a] bg-[#ffdad6] rounded-xl px-4 py-3 mb-4">{error}</p>}
+          {error && (
+            <div className="text-sm text-[#93000a] bg-[#ffdad6] rounded-xl px-4 py-3 mb-4">
+              {error}
+              {preview && phase === 'edit' && lines.length === 0 && (
+                <button onClick={() => setPhase('crop')} className="block mt-2 font-semibold underline">Riprova con un riquadro</button>
+              )}
+            </div>
+          )}
 
           {lines.length > 0 && (
             <div className="mb-4">
+              {preview && (
+                <button onClick={() => setPhase('crop')} className="text-xs font-semibold text-[#162b1d] dark:text-[#b4cdb8] mb-2 flex items-center gap-1">
+                  <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>crop</span>
+                  Cambia riquadro
+                </button>
+              )}
               <p className="text-xs text-[#74777d] mb-2">
-                Tocca le righe che vuoi tenere, nell&apos;ordine della pagina.
+                Tocca le righe da tenere o togliere, nell&apos;ordine della pagina.
                 {confidence !== null && confidence < 60 && ' Il testo è poco nitido: controlla bene prima di salvare.'}
               </p>
               <div className="space-y-1 max-h-[38vh] overflow-y-auto pr-1">
@@ -147,7 +249,7 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
             </div>
           )}
 
-          {!working && (
+          {phase === 'edit' && (
             <>
               <label className="text-xs uppercase tracking-widest text-[#4e6073] block mb-2">Citazione</label>
               <textarea
@@ -175,7 +277,7 @@ export default function QuoteOcrModal({ bookId, source, onClose }: Props) {
         <div className="px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-[#e5e2dd] dark:border-[#2c2c28]">
           <button
             onClick={handleSave}
-            disabled={working || saving || !text.trim()}
+            disabled={phase !== 'edit' || saving || !text.trim()}
             className="w-full py-3 rounded-full bg-[#162b1d] text-white dark:bg-[#b4cdb8] dark:text-[#121210] font-semibold disabled:opacity-40"
           >
             {saving ? 'Salvo…' : 'Salva citazione'}
