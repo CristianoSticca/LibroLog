@@ -7,6 +7,7 @@ import BookCard from '@/components/BookCard';
 import ShelfManager from '@/components/shelves/ShelfManager';
 import { useShelves } from '@/context/ShelvesContext';
 import { BookStatus } from '@/lib/types';
+import KlibraLogo from '@/components/KlibraLogo';
 
 const FILTERS: { value: 'all' | BookStatus; label: string }[] = [
   { value: 'all', label: 'Tutti' },
@@ -42,7 +43,7 @@ export default function Libreria() {
   return (
     <>
       <header className="fixed top-0 w-full flex justify-between items-center px-6 py-4 bg-[#fcf9f4]/80 dark:bg-[#121210]/80 backdrop-blur-md z-50">
-        <span className="font-serif italic text-2xl text-[#162b1d] dark:text-[#b4cdb8] dark:text-[#b4cdb8]">LibroLog</span>
+        <KlibraLogo size={28} className="text-[#162b1d] dark:text-[#b4cdb8]" />
       </header>
 
       <main className="pt-24 pb-32 px-6 max-w-5xl mx-auto">

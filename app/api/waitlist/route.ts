@@ -40,10 +40,10 @@ export async function POST(request: Request) {
 
   // Notifica a te
   await transporter.sendMail({
-    from: `"LibroLog" <${process.env.SMTP_USER}>`,
+    from: `"Klibra" <${process.env.SMTP_USER}>`,
     to: 'info@cristianosticca.com',
     subject: '📚 Nuova iscrizione alla waitlist',
-    text: `Nuova iscrizione alla waitlist LibroLog:\n\n${normalizedEmail}\n`,
+    text: `Nuova iscrizione alla waitlist Klibra:\n\n${normalizedEmail}\n`,
   });
 
   return NextResponse.json({ message: 'Iscritto con successo!' }, { status: 201 });

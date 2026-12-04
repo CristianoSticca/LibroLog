@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
 import YearInBooksModal from '@/components/YearInBooksModal';
 import ReadingHeatmap from '@/components/ReadingHeatmap';
+import KlibraLogo from '@/components/KlibraLogo';
 
 const MONTHS = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 const CIRCLE_R = 80;
@@ -103,7 +104,7 @@ export default function Statistiche() {
     return (
       <>
         <header className="fixed top-0 w-full flex items-center px-6 py-4 bg-[#fcf9f4]/80 dark:bg-[#121210]/80 backdrop-blur-md z-50">
-          <span className="font-serif italic text-2xl text-[#162b1d] dark:text-[#b4cdb8]">LibroLog</span>
+          <KlibraLogo size={28} className="text-[#162b1d] dark:text-[#b4cdb8]" />
         </header>
         <main className="pt-24 pb-32 px-6 flex flex-col items-center justify-center min-h-screen text-center">
           <span className="material-symbols-outlined text-6xl text-[#c4c6cd] mb-4 block">leaderboard</span>
@@ -155,7 +156,7 @@ export default function Statistiche() {
       )}
 
       <header className="fixed top-0 w-full flex items-center px-6 py-4 bg-[#fcf9f4]/80 dark:bg-[#121210]/80 backdrop-blur-md z-50">
-        <span className="font-serif italic text-2xl text-[#162b1d] dark:text-[#b4cdb8]">LibroLog</span>
+        <KlibraLogo size={28} className="text-[#162b1d] dark:text-[#b4cdb8]" />
       </header>
 
       <main className="pt-24 pb-32 px-6 max-w-4xl mx-auto">

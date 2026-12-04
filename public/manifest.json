@@ -1,7 +1,7 @@
 {
-  "name": "LibroLog",
-  "short_name": "LibroLog",
-  "description": "Il tuo diario di lettura personale",
+  "name": "Klibra",
+  "short_name": "Klibra",
+  "description": "Il tuo diario di lettura personale. Ogni libro lascia un segno.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fcf9f4",
@@ -13,14 +13,14 @@
       "sizes": "1606x1340",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "LibroLog - Il tuo diario di lettura"
+      "label": "Klibra · Il tuo diario di lettura"
     },
     {
       "src": "/LibroLog-screenshot.png",
       "sizes": "1606x1340",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "LibroLog - Il tuo diario di lettura"
+      "label": "Klibra · Il tuo diario di lettura"
     }
   ],
   "icons": [
@@ -37,10 +37,16 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512x512.png",
+      "src": "/icon-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "/brand/klibra-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }

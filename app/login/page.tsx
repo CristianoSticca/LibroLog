@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import KlibraLogo from '@/components/KlibraLogo';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -54,7 +55,7 @@ export default function Login() {
     <div className="min-h-screen bg-[#fcf9f4] flex flex-col items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="text-center mb-10">
-          <span className="font-serif italic text-4xl text-[#162b1d]">LibroLog</span>
+          <KlibraLogo size={44} className="text-[#162b1d] justify-center" />
           <p className="text-[#4e6073] mt-2 text-sm">Il tuo diario di lettura personale</p>
         </div>
 

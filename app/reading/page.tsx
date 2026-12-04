@@ -8,7 +8,7 @@ export default function Page() {
 <div class="w-10 h-10 rounded-full bg-surface-container overflow-hidden">
 <img class="w-full h-full object-cover" data-alt="User profile portrait" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDzoy1hRUT4tQMNk8hgkpYRGXuF3YtUXbGvnU3oZfY_8GwJL82acmcCiFnBlM2FjOku01lPoWPJzBtNK6QUcmrt3qETadP957fyHprI5QUV_VSVxc0mYI-WGh1EIdPB78dSm2GarFTIDTGIDOz_9vGqUPQOzzTBhip9Qvju0m-JuNm-BrssKuDGheRa0y83C2CNA_7LZwgdMxC44MxvuMpoegQKJLrVD6Cl9DzZb75rdVEcd3Z1kbrcqSoIc9-xwZ5760dFClDcGJU7"/>
 </div>
-<span class="font-serif italic text-2xl text-[#162b1d] dark:text-[#fcf9f4]">LibroLog</span>
+<span class="font-serif italic text-2xl text-[#162b1d] dark:text-[#fcf9f4]">Klibra</span>
 </div>
 <button class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-stone-200/50 dark:hover:bg-stone-800/50 transition-colors">
 <span class="material-symbols-outlined text-[#162b1d] dark:text-[#fcf9f4]" data-icon="settings">settings</span>

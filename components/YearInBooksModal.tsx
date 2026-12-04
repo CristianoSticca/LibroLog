@@ -82,7 +82,7 @@ function hashtag(ctx: CanvasRenderingContext2D, color = 'rgba(0,0,0,0.2)') {
   ctx.fillStyle = color;
   ctx.font = '400 18px system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('#LibroLogYearInBooks', S - 60, S - 44);
+  ctx.fillText('#KlibraYearInBooks', S - 60, S - 44);
   ctx.textAlign = 'left';
 }
 
@@ -561,7 +561,7 @@ export default function YearInBooksModal({ data, onClose }: Props) {
     try {
       const blob = await blobFromSlide(slide, data, coversRef.current, monthImgsRef.current, bestRatedRef.current, fiveStarRef.current);
       if (!blob) return;
-      const file = new File([blob], `librolog-${data.year}-${slide + 1}.png`, { type: 'image/png' });
+      const file = new File([blob], `klibra-${data.year}-${slide + 1}.png`, { type: 'image/png' });
       if (share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: `Il mio ${data.year} in libri` });
       } else {
