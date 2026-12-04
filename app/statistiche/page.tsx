@@ -7,6 +7,7 @@ import RatingStars from '@/components/RatingStars';
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
 import YearInBooksModal from '@/components/YearInBooksModal';
+import ReadingHeatmap from '@/components/ReadingHeatmap';
 
 const MONTHS = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 const CIRCLE_R = 80;
@@ -179,6 +180,11 @@ export default function Statistiche() {
         <section className="mb-10">
           <h1 className="font-serif text-4xl font-medium tracking-tight text-[#162b1d] dark:text-[#b4cdb8] mb-2">Il tuo viaggio letterario</h1>
           <p className="text-[#4e6073] text-lg italic">"Un libro è un giardino che puoi custodire in tasca."</p>
+        </section>
+
+        {/* Heatmap annuale dei giorni di lettura */}
+        <section className="mb-5">
+          <ReadingHeatmap />
         </section>
 
         {/* Bento Grid */}

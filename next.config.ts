@@ -19,4 +19,6 @@ export default withPWA({
   aggressiveFrontEndNavCaching: true,
   reloadOnOnline: true,
   disable: process.env.NODE_ENV === "development",
+  // I file dell'OCR (~13 MB) si scaricano solo quando servono, non in precache.
+  publicExcludes: ["!noprecache/**/*", "!tesseract/**/*"],
 })(nextConfig);

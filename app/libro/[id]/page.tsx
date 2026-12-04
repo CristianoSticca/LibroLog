@@ -8,13 +8,18 @@ import { useReadingSessions } from '@/context/ReadingSessionsContext';
 import RatingStars from '@/components/RatingStars';
 import SessionLog from '@/components/SessionLog';
 import PhotoGallery from '@/components/photos/PhotoGallery';
+import FinishForecast from '@/components/FinishForecast';
+import FinishedBookCard from '@/components/FinishedBookCard';
+import ShelfPicker from '@/components/shelves/ShelfPicker';
+import QuotesTab from '@/components/quotes/QuotesTab';
 import { BookStatus } from '@/lib/types';
 
-type DetailTab = 'dettagli' | 'sessioni' | 'appunti';
+type DetailTab = 'dettagli' | 'sessioni' | 'citazioni' | 'appunti';
 
 const TAB_LABELS: Record<DetailTab, string> = {
   dettagli: 'Dettagli',
   sessioni: 'Sessioni',
+  citazioni: 'Citazioni',
   appunti: 'Appunti',
 };
 
@@ -44,6 +49,7 @@ export default function LibroDetail() {
   const [pageInput, setPageInput] = useState(String(book?.currentPage ?? 0));
   const [totalPagesInput, setTotalPagesInput] = useState(String(book?.pages ?? 0));
   const [minutesInput, setMinutesInput] = useState('');
+  const [showCard, setShowCard] = useState(false);
 
   useEffect(() => {
     if (book) {
@@ -89,6 +95,8 @@ export default function LibroDetail() {
       setEndDate(updates.endDate);
     }
     updateBook(id, updates);
+    // Appena segnato come completato: proponi la card da condividere
+    if (status === 'read' && book.status !== 'read') setShowCard(true);
 
     const newPage = updates.currentPage ?? currentPage;
     if (newPage > prevPage) {
@@ -305,6 +313,21 @@ export default function LibroDetail() {
             </div>
           )}
 
+          <FinishForecast book={book} />
+
+          {/* Card di fine lettura */}
+          {book.status === 'read' && (
+            <button
+              onClick={() => setShowCard(true)}
+              className="w-full mb-4 py-3 rounded-2xl bg-[#d0e9d4] dark:bg-[#2c4132] text-[#162b1d] dark:text-[#b4cdb8] text-sm font-semibold flex items-center justify-center gap-2"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>ios_share</span>
+              Crea la card da condividere
+            </button>
+          )}
+
+          <ShelfPicker bookId={id} />
+
           {/* Date */}
           <div className="bg-[#f6f3ee] dark:bg-[#1c1c19] rounded-2xl p-5 mb-4">
             <h3 className="text-xs uppercase tracking-widest text-[#4e6073] mb-3">Date</h3>
@@ -470,9 +493,19 @@ export default function LibroDetail() {
               </div>
             </div>
           )}
+          <FinishForecast book={book} />
           <SessionLog bookId={id} />
         </div>
       )}
+
+      {/* Tab: Citazioni */}
+      {activeTab === 'citazioni' && (
+        <div className="pt-[120px] max-w-2xl mx-auto">
+          <QuotesTab bookId={id} bookTitle={book.title} bookAuthor={book.author} />
+        </div>
+      )}
+
+      {showCard && <FinishedBookCard book={book} onClose={() => setShowCard(false)} />}
 
       {/* Tab: Appunti */}
       {activeTab === 'appunti' && (

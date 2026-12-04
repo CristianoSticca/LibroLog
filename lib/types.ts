@@ -85,3 +85,19 @@ export interface OpenLibraryDoc {
   subject?: string[];
   isbn?: string[];
 }
+
+export interface Shelf {
+  id: string;
+  name: string;
+  emoji?: string;
+  createdAt: string;
+}
+
+export interface Quote {
+  id: string;
+  bookId: string;
+  text: string;
+  pageNumber?: number;
+  photoId?: string;
+  createdAt: string;
+}

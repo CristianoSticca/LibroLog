@@ -4,6 +4,8 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useBooks } from '@/context/BooksContext';
 import BookCard from '@/components/BookCard';
+import ShelfManager from '@/components/shelves/ShelfManager';
+import { useShelves } from '@/context/ShelvesContext';
 import { BookStatus } from '@/lib/types';
 
 const FILTERS: { value: 'all' | BookStatus; label: string }[] = [
@@ -18,17 +20,24 @@ export default function Libreria() {
   const { books } = useBooks();
   const [filter, setFilter] = useState<'all' | BookStatus>('all');
   const [query, setQuery] = useState('');
+  const { shelves, membership, unavailable: shelvesUnavailable } = useShelves();
+  const [shelfFilter, setShelfFilter] = useState<string | null>(null);
+  const [managingShelves, setManagingShelves] = useState(false);
 
   const filtered = useMemo(() => {
     let list = filter === 'all' ? books : books.filter(b => b.status === filter);
+    if (shelfFilter) {
+      const ids = new Set(membership[shelfFilter] ?? []);
+      list = list.filter(b => ids.has(b.id));
+    }
     if (query.trim()) {
       const q = query.toLowerCase();
       list = list.filter(b =>
         b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)
       );
     }
-    return list.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
-  }, [books, filter, query]);
+    return [...list].sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
+  }, [books, filter, query, shelfFilter, membership]);
 
   return (
     <>
@@ -79,6 +88,33 @@ export default function Libreria() {
               </button>
             ))}
           </div>
+
+          {!shelvesUnavailable && (
+            <div className="flex gap-2 mt-3 overflow-x-auto pb-2 items-center">
+              <span className="material-symbols-outlined text-[#74777d] flex-shrink-0" style={{ fontSize: '18px' }}>shelves</span>
+              {shelves.map(sh => (
+                <button
+                  key={sh.id}
+                  onClick={() => setShelfFilter(shelfFilter === sh.id ? null : sh.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                    shelfFilter === sh.id
+                      ? 'bg-[#162b1d] text-white dark:bg-[#b4cdb8] dark:text-[#121210]'
+                      : 'bg-[#ebe8e3] dark:bg-[#2c2c28] text-[#43474c] dark:text-[#9e9e9b]'
+                  }`}
+                >
+                  {sh.emoji && <span className="mr-1">{sh.emoji}</span>}
+                  {sh.name}
+                  <span className="ml-1 opacity-60">({membership[sh.id]?.length ?? 0})</span>
+                </button>
+              ))}
+              <button
+                onClick={() => setManagingShelves(true)}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border border-dashed border-[#b4cdb8] text-[#162b1d] dark:text-[#b4cdb8]"
+              >
+                {shelves.length === 0 ? '+ Crea uno scaffale' : 'Gestisci'}
+              </button>
+            </div>
+          )}
         </section>
 
         {filtered.length === 0 ? (
@@ -105,6 +141,8 @@ export default function Libreria() {
           </div>
         )}
       </main>
+
+      {managingShelves && <ShelfManager onClose={() => setManagingShelves(false)} />}
 
       <Link
         href="/ricerca"
