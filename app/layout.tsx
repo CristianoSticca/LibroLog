@@ -23,8 +23,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "LibroLog",
-  description: "Il tuo diario di lettura personale",
+  title: "Klibra",
+  description: "Klibra · Il tuo diario di lettura personale",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -39,7 +39,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <link rel="manifest" href="/manifest.json" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="LibroLog" />
+        <meta name="apple-mobile-web-app-title" content="Klibra" />
         <meta name="theme-color" content="#162b1d" />
       </head>
       <body className="min-h-full">

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import StreakBadge from '@/components/StreakBadge';
 import { useReadingSessions } from '@/context/ReadingSessionsContext';
 import { forecastBook, formatDayKey } from '@/lib/forecast';
+import KlibraLogo from '@/components/KlibraLogo';
 
 export default function Dashboard() {
   const { books, booksByStatus, loading, user } = useBooks();
@@ -45,7 +46,7 @@ export default function Dashboard() {
   return (
     <>
       <header className="fixed top-0 w-full flex justify-between items-center px-6 py-4 bg-[#fcf9f4]/80 dark:bg-[#121210]/80 backdrop-blur-md z-50">
-        <span className="font-serif italic text-2xl text-[#162b1d] dark:text-[#b4cdb8]">LibroLog</span>
+        <KlibraLogo size={28} className="text-[#162b1d] dark:text-[#b4cdb8]" />
         <button
           onClick={() => router.push('/impostazioni')}
           className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#f0ede8] dark:hover:bg-[#2c2c28] transition-colors"

@@ -173,7 +173,7 @@ function draw(ctx: CanvasRenderingContext2D, book: Book, stats: CardStats, theme
   // Firma
   ctx.fillStyle = theme.muted;
   ctx.font = `italic 600 32px ${SERIF}`;
-  ctx.fillText('LibroLog', W / 2, H - 60);
+  ctx.fillText('Klibra', W / 2, H - 60);
 }
 
 export default function FinishedBookCard({ book, onClose }: Props) {
@@ -232,7 +232,7 @@ export default function FinishedBookCard({ book, onClose }: Props) {
       const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/png'));
       if (!blob) return;
       const slug = book.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'libro';
-      const file = new File([blob], `librolog-${slug}.png`, { type: 'image/png' });
+      const file = new File([blob], `klibra-${slug}.png`, { type: 'image/png' });
       if (share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: `Ho finito “${book.title}”` });
       } else {
