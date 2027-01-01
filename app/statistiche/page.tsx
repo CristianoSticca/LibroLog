@@ -6,22 +6,52 @@ import { useReadingSessions } from '@/context/ReadingSessionsContext';
 import RatingStars from '@/components/RatingStars';
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
-import YearInBooksModal from '@/components/YearInBooksModal';
+import YearInBooksModal, { type YearInBooksData } from '@/components/YearInBooksModal';
 import ReadingHeatmap from '@/components/ReadingHeatmap';
 import KlibraLogo from '@/components/KlibraLogo';
+import { availableYears, computePeriodStats, yearMonthOf, type PeriodStats, type StatsPeriod } from '@/lib/yearStats';
 
-const MONTHS = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 const CIRCLE_R = 80;
 const CIRCUMFERENCE = 2 * Math.PI * CIRCLE_R;
 
 const GENRE_COLORS = ['#2c4132', '#4e6073', '#cfe2f9', '#392117', '#d0e9d4', '#c4c6cd'];
 
+/** Dati del riepilogo "Il tuo anno in libri" per un anno. */
+function buildYearInBooks(stats: PeriodStats, year: number, streakDays: number): YearInBooksData {
+  const withPages = stats.read.filter(b => (b.pages || 0) > 0);
+  const longestBook = withPages.length ? withPages.reduce((max, b) => (b.pages || 0) > (max.pages || 0) ? b : max) : null;
+  const shortestBook = withPages.length ? withPages.reduce((min, b) => (b.pages || 0) < (min.pages || 0) ? b : min) : null;
+  const monthlyCovers = Array.from({ length: 12 }, (_, i) =>
+    stats.read
+      .filter(b => b.endDate && yearMonthOf(b.endDate)?.month === i)
+      .map(b => b.cover)
+      .filter(Boolean) as string[]
+  );
+  return {
+    year,
+    booksCount: stats.read.length,
+    pagesCount: stats.totalPages,
+    topGenres: stats.topGenres.map(([g]) => g),
+    recordMonth: stats.recordLabel,
+    topCovers: stats.read.map(b => b.cover).filter(Boolean) as string[],
+    bestRatedCovers: stats.bestRated.map(b => b.cover).filter(Boolean) as string[],
+    fiveStarCovers: stats.read.filter(b => b.rating === 5).map(b => b.cover).filter(Boolean) as string[],
+    monthlyCovers,
+    longestBook: longestBook ? { title: longestBook.title, pages: longestBook.pages } : null,
+    shortestBook: shortestBook && shortestBook.id !== longestBook?.id ? { title: shortestBook.title, pages: shortestBook.pages } : null,
+    streakDays,
+  };
+}
+
 export default function Statistiche() {
   const { books } = useBooks();
-  const { avgPagesPerHour, streakDays } = useReadingSessions();
+  const { sessions, avgPagesPerHour, streakDays } = useReadingSessions();
   const [annualGoal, setAnnualGoal] = useState(12);
   const [dailyPagesGoal, setDailyPagesGoal] = useState(30);
-  const [showYearCard, setShowYearCard] = useState(false);
+  const [yearCard, setYearCard] = useState<YearInBooksData | null>(null);
+  const [now] = useState(() => new Date());
+  const currentYear = now.getFullYear();
+  const [period, setPeriod] = useState<StatsPeriod>(currentYear);
 
   useEffect(() => {
     const s = getSettings();
@@ -29,76 +59,17 @@ export default function Statistiche() {
     setDailyPagesGoal(s.dailyPagesGoal);
   }, []);
 
-  const stats = useMemo(() => {
-    const read = books.filter(b => b.status === 'read');
-    const reading = books.filter(b => b.status === 'reading');
-    const toRead = books.filter(b => b.status === 'to-read');
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth();
+  const years = useMemo(
+    () => availableYears(books, sessions.map(s => s.sessionDate), now),
+    [books, sessions, now],
+  );
+  const stats = useMemo(() => computePeriodStats(books, period, now), [books, period, now]);
 
-    const booksThisYear = read.filter(b => b.endDate && new Date(b.endDate).getFullYear() === currentYear);
-    const totalPages = read.reduce((s, b) => s + (b.pages || 0), 0);
-    const rated = read.filter(b => b.rating);
-    const avgRating = rated.length > 0 ? rated.reduce((s, b) => s + (b.rating || 0), 0) / rated.length : 0;
-
-    // Libri per mese
-    const byMonth: number[] = Array(12).fill(0);
-    booksThisYear.forEach(b => {
-      if (b.endDate) byMonth[new Date(b.endDate).getMonth()]++;
-    });
-
-    // Confronto mese corrente vs precedente
-    const thisMonth = byMonth[currentMonth];
-    const prevMonth = currentMonth > 0 ? byMonth[currentMonth - 1] : 0;
-    const monthDelta = thisMonth - prevMonth;
-
-    // Mese record
-    const maxMonthVal = Math.max(...byMonth);
-    const recordMonthIdx = byMonth.indexOf(maxMonthVal);
-    const recordMonthIndices = byMonth.map((v, i) => v === maxMonthVal && v > 0 ? i : -1).filter(i => i >= 0);
-    const recordMonth = maxMonthVal > 0 ? MONTHS[recordMonthIdx] : null;
-
-    // Durata media
-    const durations = read
-      .filter(b => b.startDate && b.endDate)
-      .map(b => Math.round((new Date(b.endDate!).getTime() - new Date(b.startDate!).getTime()) / 86400000))
-      .filter(d => d > 0);
-    const avgDays = durations.length > 0 ? Math.round(durations.reduce((s, d) => s + d, 0) / durations.length) : 0;
-
-    // Generi
-    const genreCount: Record<string, number> = {};
-    read.forEach(b => {
-      b.genres?.forEach(g => {
-        const genre = g.split(' / ')[0].split(' & ')[0].trim();
-        genreCount[genre] = (genreCount[genre] || 0) + 1;
-      });
-    });
-    const topGenres = Object.entries(genreCount).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const totalGenreBooks = topGenres.reduce((s, [, c]) => s + c, 0);
-
-    // Autori più letti
-    const authorCount: Record<string, number> = {};
-    read.forEach(b => { authorCount[b.author] = (authorCount[b.author] || 0) + 1; });
-    const topAuthors = Object.entries(authorCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
-
-    // Pagine medie al giorno (anno corrente)
-    const pagesThisYear = booksThisYear.reduce((s, b) => s + (b.pages || 0), 0);
-    const dayOfYear = Math.ceil((Date.now() - new Date(currentYear, 0, 1).getTime()) / 86400000);
-    const avgPagesPerDay = dayOfYear > 0 ? Math.round(pagesThisYear / dayOfYear) : 0;
-
-    // Best rated
-    const bestRated = [...read].filter(b => b.rating).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5);
-
-    return {
-      read, reading, toRead, booksThisYear, totalPages, avgRating,
-      byMonth, monthDelta, thisMonth, recordMonth, recordMonthIdx, recordMonthIndices, maxMonthVal,
-      avgDays, avgPagesPerDay, topGenres, totalGenreBooks, topAuthors, bestRated, currentYear,
-    };
-  }, [books]);
-
-  const goalProgress = Math.min(stats.booksThisYear.length / annualGoal, 1);
-  const strokeDashoffset = CIRCUMFERENCE * (1 - goalProgress);
-  const maxMonth = Math.max(...stats.byMonth, 1);
+  // A gennaio il riepilogo dell'anno appena finito resta a portata di mano.
+  const prevYearStats = useMemo(
+    () => (now.getMonth() === 0 ? computePeriodStats(books, currentYear - 1, now) : null),
+    [books, now, currentYear],
+  );
 
   if (books.length === 0) {
     return (
@@ -119,40 +90,23 @@ export default function Statistiche() {
     );
   }
 
-  const booksWithPages = stats.booksThisYear.filter(b => (b.pages || 0) > 0);
-  const longestBook = booksWithPages.length
-    ? booksWithPages.reduce((max, b) => (b.pages || 0) > (max.pages || 0) ? b : max)
-    : null;
-  const shortestBook = booksWithPages.length
-    ? booksWithPages.reduce((min, b) => (b.pages || 0) < (min.pages || 0) ? b : min)
-    : null;
+  const isYear = period !== 'all';
+  const isCurrentYear = period === currentYear;
+  const booksCount = stats.read.length;
+  const goalProgress = Math.min(booksCount / annualGoal, 1);
+  const strokeDashoffset = CIRCUMFERENCE * (1 - goalProgress);
+  const maxChart = Math.max(...stats.chart.map(c => c.value), 1);
 
-  const monthlyCovers = Array.from({ length: 12 }, (_, i) =>
-    stats.booksThisYear
-      .filter(b => b.endDate && new Date(b.endDate).getMonth() === i)
-      .map(b => b.cover)
-      .filter(Boolean) as string[]
-  );
-
-  const yearInBooksData = {
-    year: stats.currentYear,
-    booksCount: stats.booksThisYear.length,
-    pagesCount: stats.booksThisYear.reduce((s, b) => s + (b.pages || 0), 0),
-    topGenres: stats.topGenres.map(([g]) => g),
-    recordMonth: stats.recordMonth,
-    topCovers: stats.booksThisYear.map(b => b.cover).filter(Boolean) as string[],
-    bestRatedCovers: stats.bestRated.map(b => b.cover).filter(Boolean) as string[],
-    fiveStarCovers: stats.read.filter(b => b.rating === 5).map(b => b.cover).filter(Boolean) as string[],
-    monthlyCovers,
-    longestBook: longestBook ? { title: longestBook.title, pages: longestBook.pages } : null,
-    shortestBook: shortestBook && shortestBook.id !== longestBook?.id ? { title: shortestBook.title, pages: shortestBook.pages } : null,
-    streakDays,
-  };
+  const yearIdx = isYear ? years.indexOf(period) : -1;
+  const goPrev = () => setPeriod(isYear ? years[yearIdx - 1] : years[years.length - 1]);
+  const goNext = () => { if (isYear) setPeriod(years[yearIdx + 1]); };
+  const canPrev = isYear ? yearIdx > 0 : years.length > 0;
+  const canNext = isYear && yearIdx < years.length - 1;
 
   return (
     <>
-      {showYearCard && (
-        <YearInBooksModal data={yearInBooksData} onClose={() => setShowYearCard(false)} />
+      {yearCard && (
+        <YearInBooksModal data={yearCard} onClose={() => setYearCard(null)} />
       )}
 
       <header className="fixed top-0 w-full flex items-center px-6 py-4 bg-[#fcf9f4]/80 dark:bg-[#121210]/80 backdrop-blur-md z-50">
@@ -161,20 +115,24 @@ export default function Statistiche() {
 
       <main className="pt-24 pb-32 px-6 max-w-4xl mx-auto">
 
-        {/* Banner Year in Books */}
-        {stats.booksThisYear.length > 0 && (
-          <button
-            onClick={() => setShowYearCard(true)}
-            className="w-full mb-8 rounded-2xl overflow-hidden relative flex items-center gap-4 px-6 py-5 text-left transition-transform active:scale-[0.99]"
-            style={{ background: 'linear-gradient(135deg, #162b1d 0%, #2c4132 100%)' }}
-          >
-            <div className="flex-1">
-              <p className="text-[#95ad9a] text-xs uppercase tracking-widest mb-1">Scopri</p>
-              <p className="font-serif text-white text-xl leading-tight">Il tuo {stats.currentYear} in libri</p>
-              <p className="text-[#95ad9a] text-sm mt-1">{stats.booksThisYear.length} libri · {yearInBooksData.pagesCount.toLocaleString('it-IT')} pagine</p>
-            </div>
-            <span className="material-symbols-outlined text-white opacity-80 text-4xl">auto_stories</span>
-          </button>
+        {/* Riepilogo dell'anno appena finito (solo a gennaio) */}
+        {isCurrentYear && prevYearStats && prevYearStats.read.length > 0 && (
+          <YearBanner
+            eyebrow="Rivedi"
+            title={`Il tuo ${currentYear - 1} in libri`}
+            stats={prevYearStats}
+            onClick={() => setYearCard(buildYearInBooks(prevYearStats, currentYear - 1, streakDays))}
+          />
+        )}
+
+        {/* Riepilogo dell'anno selezionato */}
+        {isYear && booksCount > 0 && (
+          <YearBanner
+            eyebrow={isCurrentYear ? 'Scopri' : 'Rivedi'}
+            title={`Il tuo ${period} in libri`}
+            stats={stats}
+            onClick={() => setYearCard(buildYearInBooks(stats, period, streakDays))}
+          />
         )}
 
         {/* Header */}
@@ -183,17 +141,52 @@ export default function Statistiche() {
           <p className="text-[#4e6073] text-lg italic">"Un libro è un giardino che puoi custodire in tasca."</p>
         </section>
 
-        {/* Heatmap annuale dei giorni di lettura */}
-        <section className="mb-5">
-          <ReadingHeatmap />
+        {/* Periodo: un anno o tutti */}
+        <section className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1 bg-[#f0ede8] dark:bg-[#1c1c19] rounded-full p-1">
+            <button
+              disabled={!canPrev}
+              onClick={goPrev}
+              className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-[#ebe8e3] dark:hover:bg-[#2c2c28]"
+              aria-label="Anno precedente"
+            >
+              <span className="material-symbols-outlined text-lg">chevron_left</span>
+            </button>
+            <span className="font-serif text-lg font-semibold w-14 text-center text-[#162b1d] dark:text-[#b4cdb8]" aria-live="polite">
+              {isYear ? period : '—'}
+            </span>
+            <button
+              disabled={!canNext}
+              onClick={goNext}
+              className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-[#ebe8e3] dark:hover:bg-[#2c2c28]"
+              aria-label="Anno successivo"
+            >
+              <span className="material-symbols-outlined text-lg">chevron_right</span>
+            </button>
+          </div>
+          <button
+            onClick={() => setPeriod(isYear ? 'all' : currentYear)}
+            aria-pressed={!isYear}
+            className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${!isYear ? 'bg-[#162b1d] text-white dark:bg-[#b4cdb8] dark:text-[#162b1d]' : 'bg-[#f0ede8] text-[#4e6073] dark:bg-[#1c1c19] hover:bg-[#ebe8e3]'}`}
+          >
+            Sempre
+          </button>
         </section>
+
+        {/* Heatmap annuale dei giorni di lettura */}
+        {isYear && (
+          <section className="mb-5">
+            <ReadingHeatmap key={period} year={period} />
+          </section>
+        )}
 
         {/* Bento Grid */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 mb-10">
 
           {/* Obiettivo annuale — cerchio */}
+          {isYear && (
           <div className="md:col-span-5 bg-white rounded-2xl p-8 shadow-[0px_12px_32px_rgba(28,28,25,0.05)] flex flex-col items-center justify-center text-center">
-            <span className="text-xs uppercase tracking-widest text-[#4e6073] mb-6">Obiettivo {stats.currentYear}</span>
+            <span className="text-xs uppercase tracking-widest text-[#4e6073] mb-6">Obiettivo {period}</span>
             <div className="relative w-44 h-44 flex items-center justify-center mb-6">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 200 200">
                 <circle cx="100" cy="100" r={CIRCLE_R} fill="transparent" stroke="#f0ede8" strokeWidth="10" />
@@ -209,38 +202,44 @@ export default function Statistiche() {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-serif text-5xl font-bold text-[#162b1d] dark:text-[#b4cdb8]">{stats.booksThisYear.length}</span>
+                <span className="font-serif text-5xl font-bold text-[#162b1d] dark:text-[#b4cdb8]">{booksCount}</span>
                 <span className="text-sm text-[#4e6073]">di {annualGoal} libri</span>
               </div>
             </div>
             <p className="text-sm text-[#43474c] px-2">
               {goalProgress >= 1
                 ? 'Obiettivo raggiunto! Fantastico!'
-                : `Sei al ${Math.round(goalProgress * 100)}% del tuo percorso. Mancano ${annualGoal - stats.booksThisYear.length} libri!`}
+                : isCurrentYear
+                  ? `Sei al ${Math.round(goalProgress * 100)}% del tuo percorso. Mancano ${annualGoal - booksCount} libri!`
+                  : `Hai letto ${booksCount} libr${booksCount === 1 ? 'o' : 'i'}, il ${Math.round(goalProgress * 100)}% dell'obiettivo.`}
             </p>
+            {!isCurrentYear && (
+              <p className="text-[11px] text-[#74777d] mt-2 px-2">Misurato sul tuo obiettivo attuale.</p>
+            )}
           </div>
+          )}
 
-          {/* Grafico mensile */}
-          <div className="md:col-span-7 bg-white rounded-2xl p-8 shadow-[0px_12px_32px_rgba(28,28,25,0.05)]">
+          {/* Grafico: libri per mese, o per anno con "Sempre" */}
+          <div className={`${isYear ? 'md:col-span-7' : 'md:col-span-12'} bg-white rounded-2xl p-8 shadow-[0px_12px_32px_rgba(28,28,25,0.05)]`}>
             <div className="flex justify-between items-end mb-8">
               <div>
                 <span className="text-xs uppercase tracking-widest text-[#4e6073] block mb-1">Attività</span>
-                <h3 className="font-serif text-2xl text-[#162b1d] dark:text-[#b4cdb8]">Libri letti</h3>
+                <h3 className="font-serif text-2xl text-[#162b1d] dark:text-[#b4cdb8]">{isYear ? 'Libri letti' : 'Libri per anno'}</h3>
               </div>
-              {stats.monthDelta !== 0 && (
+              {stats.monthDelta !== null && stats.monthDelta !== 0 && (
                 <span className={`text-xs font-bold px-3 py-1 rounded-full ${stats.monthDelta > 0 ? 'bg-[#d0e9d4] text-[#162b1d] dark:bg-[#2c4132] dark:text-[#b4cdb8]' : 'bg-[#ffdad6] text-[#ba1a1a]'}`}>
                   {stats.monthDelta > 0 ? '+' : ''}{stats.monthDelta} vs. mese prec.
                 </span>
               )}
             </div>
             <div className="flex items-end gap-2" style={{ height: '120px' }}>
-              {MONTHS.map((m, i) => (
-                <div key={m} className="flex flex-col items-center flex-1 gap-1 h-full justify-end">
+              {stats.chart.map((c, i) => (
+                <div key={c.label} className="flex flex-col items-center flex-1 gap-1 h-full justify-end" title={`${c.label}: ${c.value} libr${c.value === 1 ? 'o' : 'i'}`}>
                   <div
-                    className={`w-full rounded-t-lg transition-all ${stats.recordMonthIndices.includes(i) ? 'bg-[#162b1d]' : 'bg-[#ebe8e3] hover:bg-[#b4cdb8]'}`}
-                    style={{ height: `${Math.max((stats.byMonth[i] / maxMonth) * 100, stats.byMonth[i] > 0 ? 8 : 2)}px` }}
+                    className={`w-full rounded-t-lg transition-all ${stats.recordIndices.includes(i) ? 'bg-[#162b1d]' : 'bg-[#ebe8e3] hover:bg-[#b4cdb8]'}`}
+                    style={{ height: `${Math.max((c.value / maxChart) * 100, c.value > 0 ? 8 : 2)}px` }}
                   />
-                  <span className={`text-[9px] flex-shrink-0 ${stats.recordMonthIndices.includes(i) ? 'font-bold text-[#162b1d] dark:text-[#b4cdb8]' : 'text-[#74777d]'}`}>{m[0]}</span>
+                  <span className={`text-[9px] flex-shrink-0 ${stats.recordIndices.includes(i) ? 'font-bold text-[#162b1d] dark:text-[#b4cdb8]' : 'text-[#74777d]'}`}>{c.short}</span>
                 </div>
               ))}
             </div>
@@ -296,13 +295,13 @@ export default function Statistiche() {
           )}
 
           {/* Focus card — mese record */}
-          {stats.recordMonth && (
+          {stats.recordLabel && (
             <div className={`${stats.topGenres.length > 0 ? 'md:col-span-4' : 'md:col-span-12'} bg-[#162b1d] text-white rounded-2xl p-8 flex flex-col justify-between overflow-hidden relative`}>
               <div className="relative z-10">
                 <span className="text-xs uppercase tracking-widest text-[#95ad9a] block mb-4">Focus</span>
-                <h3 className="font-serif text-2xl leading-tight">Mese record: {stats.recordMonth}</h3>
+                <h3 className="font-serif text-2xl leading-tight">{isYear ? 'Mese' : 'Anno'} record: {stats.recordLabel}</h3>
                 <p className="mt-4 text-[#95ad9a] text-sm leading-relaxed">
-                  Hai completato {stats.maxMonthVal} libr{stats.maxMonthVal === 1 ? 'o' : 'i'} in questo mese.
+                  Hai completato {stats.recordValue} libr{stats.recordValue === 1 ? 'o' : 'i'} in {isYear ? 'questo mese' : "quell'anno"}.
                   {stats.avgDays > 0 && ` Media di ${stats.avgDays} giorni per libro.`}
                 </p>
               </div>
@@ -314,7 +313,7 @@ export default function Statistiche() {
 
           {/* Stats secondarie */}
           <div className="md:col-span-4 bg-[#f0ede8] rounded-2xl p-6 flex flex-col justify-between">
-            <span className="text-xs uppercase tracking-widest text-[#4e6073]">Totale completati</span>
+            <span className="text-xs uppercase tracking-widest text-[#4e6073]">{isYear ? `Completati nel ${period}` : 'Totale completati'}</span>
             <span className="font-serif text-5xl font-bold text-[#162b1d] dark:text-[#b4cdb8]">{stats.read.length}</span>
           </div>
           <div className="md:col-span-4 bg-[#f0ede8] rounded-2xl p-6 flex flex-col justify-between">
@@ -332,12 +331,15 @@ export default function Statistiche() {
           )}
 
           {/* Pagine al giorno */}
+          {stats.avgPagesPerDay !== null && (() => {
+            const ppd = stats.avgPagesPerDay;
+            return (
           <div className="md:col-span-6 bg-[#f6f3ee] rounded-2xl p-6">
             <div className="flex justify-between items-start mb-4">
               <div>
                 <span className="text-xs uppercase tracking-widest text-[#4e6073] block mb-1">Pagine al giorno</span>
                 <div className="flex items-end gap-2">
-                  <span className="font-serif text-4xl font-bold text-[#162b1d] dark:text-[#b4cdb8]">{stats.avgPagesPerDay}</span>
+                  <span className="font-serif text-4xl font-bold text-[#162b1d] dark:text-[#b4cdb8]">{ppd}</span>
                   <span className="text-sm text-[#4e6073] mb-1">/ {dailyPagesGoal} obiettivo</span>
                 </div>
               </div>
@@ -347,23 +349,25 @@ export default function Statistiche() {
               <div
                 className="h-full rounded-full transition-all"
                 style={{
-                  width: `${Math.min((stats.avgPagesPerDay / dailyPagesGoal) * 100, 100)}%`,
-                  backgroundColor: stats.avgPagesPerDay >= dailyPagesGoal ? '#162b1d' : '#4e6073',
+                  width: `${Math.min((ppd / dailyPagesGoal) * 100, 100)}%`,
+                  backgroundColor: ppd >= dailyPagesGoal ? '#162b1d' : '#4e6073',
                 }}
               />
             </div>
             <p className="text-xs text-[#74777d] mt-2">
-              {stats.avgPagesPerDay >= dailyPagesGoal
+              {ppd >= dailyPagesGoal
                 ? 'Obiettivo raggiunto!'
-                : `Mancano ${dailyPagesGoal - stats.avgPagesPerDay} pag/giorno all'obiettivo`}
+                : `Mancano ${dailyPagesGoal - ppd} pag/giorno all'obiettivo`}
             </p>
           </div>
+            );
+          })()}
 
           {/* Velocità di lettura */}
           {(() => {
             const pph = avgPagesPerHour();
             return (
-              <div className="md:col-span-6 bg-[#f6f3ee] rounded-2xl p-6">
+              <div className={`${isYear ? 'md:col-span-6' : 'md:col-span-12'} bg-[#f6f3ee] rounded-2xl p-6`}>
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <span className="text-xs uppercase tracking-widest text-[#4e6073] block mb-1">Velocità di lettura</span>
@@ -440,5 +444,22 @@ export default function Statistiche() {
 
       </main>
     </>
+  );
+}
+
+function YearBanner({ eyebrow, title, stats, onClick }: { eyebrow: string; title: string; stats: PeriodStats; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full mb-4 rounded-2xl overflow-hidden relative flex items-center gap-4 px-6 py-5 text-left transition-transform active:scale-[0.99]"
+      style={{ background: 'linear-gradient(135deg, #162b1d 0%, #2c4132 100%)' }}
+    >
+      <div className="flex-1">
+        <p className="text-[#95ad9a] text-xs uppercase tracking-widest mb-1">{eyebrow}</p>
+        <p className="font-serif text-white text-xl leading-tight">{title}</p>
+        <p className="text-[#95ad9a] text-sm mt-1">{stats.read.length} libr{stats.read.length === 1 ? 'o' : 'i'} · {stats.totalPages.toLocaleString('it-IT')} pagine</p>
+      </div>
+      <span className="material-symbols-outlined text-white opacity-80 text-4xl">auto_stories</span>
+    </button>
   );
 }

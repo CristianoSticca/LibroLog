@@ -34,11 +34,11 @@ function level(pages: number): number {
   return 4;
 }
 
-export default function ReadingHeatmap() {
+/** Calendario dei giorni di lettura di un anno: l'anno lo sceglie la pagina che lo contiene. */
+export default function ReadingHeatmap({ year }: { year: number }) {
   const { sessions } = useReadingSessions();
   const { getBook } = useBooks();
   const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
   const [selected, setSelected] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -59,12 +59,6 @@ export default function ReadingHeatmap() {
     }
     return map;
   }, [sessions]);
-
-  const years = useMemo(() => {
-    const set = new Set<number>([thisYear]);
-    sessions.forEach(s => set.add(parseInt(s.sessionDate.slice(0, 4))));
-    return [...set].filter(Boolean).sort((a, b) => a - b);
-  }, [sessions, thisYear]);
 
   const grid = useMemo(() => {
     const start = Date.UTC(year, 0, 1);
@@ -101,31 +95,12 @@ export default function ReadingHeatmap() {
 
   const today = todayKey();
   const sel = selected ? byDay.get(selected) : undefined;
-  const yearIdx = years.indexOf(year);
 
   return (
     <div className="bg-[#f6f3ee] dark:bg-[#1c1c19] p-6 rounded-xl">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-serif text-2xl text-[#162b1d] dark:text-[#b4cdb8]">Giorni di lettura</h3>
-        <div className="flex items-center gap-1">
-          <button
-            disabled={yearIdx <= 0}
-            onClick={() => { setYear(years[yearIdx - 1]); setSelected(null); }}
-            className="w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-[#ebe8e3] dark:hover:bg-[#2c2c28]"
-            aria-label="Anno precedente"
-          >
-            <span className="material-symbols-outlined text-lg">chevron_left</span>
-          </button>
-          <span className="text-sm font-semibold w-12 text-center">{year}</span>
-          <button
-            disabled={yearIdx >= years.length - 1}
-            onClick={() => { setYear(years[yearIdx + 1]); setSelected(null); }}
-            className="w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-30 hover:bg-[#ebe8e3] dark:hover:bg-[#2c2c28]"
-            aria-label="Anno successivo"
-          >
-            <span className="material-symbols-outlined text-lg">chevron_right</span>
-          </button>
-        </div>
+        <span className="text-sm font-semibold text-[#4e6073]">{year}</span>
       </div>
 
       <div className="grid grid-cols-3 gap-2 mb-5">
